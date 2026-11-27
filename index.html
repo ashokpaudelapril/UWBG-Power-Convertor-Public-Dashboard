@@ -35,22 +35,51 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
-<div class="page">
-
-  <header class="topbar">
-    <span class="topbar-tag">UWBG-7290 · E1.07</span>
-    <div class="topbar-title">Power Converter — Live Telemetry</div>
-    <div class="topbar-meta">Public read-only view · updates every 5s</div>
-  </header>
-
-  <div class="fault-banner" id="faultBanner"></div>
-
-  <div class="statusbar">
-    <span class="tag offline" id="statusPill">Connecting…</span>
-    <span class="age" id="ageLabel"></span>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="project-mark">
+      <strong>UWBG</strong>
+      <span>Senior Design E1.07</span>
+    </div>
+    <nav aria-label="Dashboard sections">
+      <a href="#readings">Readings</a>
+      <a href="#relays">Relays</a>
+      <a href="#history">History</a>
+    </nav>
   </div>
+</header>
 
-  <section>
+<main class="page">
+  <section class="overview" aria-labelledby="pageTitle">
+    <div class="overview-heading">
+      <div>
+        <h1 id="pageTitle">Power Converter</h1>
+        <p>Live telemetry from the hybrid solar and wind system.</p>
+      </div>
+      <div class="statusbar">
+        <span class="tag offline" id="statusPill" role="status">Connecting…</span>
+        <span class="age" id="ageLabel"></span>
+      </div>
+    </div>
+
+    <div class="fault-banner" id="faultBanner" role="alert"></div>
+    <dl class="overview-grid">
+      <div class="overview-metric overview-primary">
+        <dt>Total load power</dt>
+        <dd><span id="overviewLoad">—</span> <small>W</small></dd>
+      </div>
+      <div class="overview-metric overview-battery">
+        <dt>Battery / boost output</dt>
+        <dd><span id="overviewBattery">—</span> <small>V</small></dd>
+      </div>
+      <div class="overview-metric overview-efficiency">
+        <dt>Efficiency</dt>
+        <dd><span id="overviewEfficiency">—</span><small>%</small></dd>
+      </div>
+    </dl>
+  </section>
+
+  <section id="readings">
     <h2>Power Readings</h2>
     <div class="grid" id="powerGrid"></div>
   </section>
@@ -60,12 +89,12 @@
     <div class="grid" id="statsGrid"></div>
   </section>
 
-  <section>
+  <section id="relays">
     <h2>Relays</h2>
     <div class="relay-grid" id="relayGrid"></div>
   </section>
 
-  <section>
+  <section id="history">
     <h2>History</h2>
     <div class="charts">
       <div class="chart-card"><div class="chart-title">Battery Voltage</div><canvas id="batteryVoltageChart"></canvas></div>
@@ -79,7 +108,7 @@
 
   <p class="note">Hybrid solar/wind power conversion system — Senior Design E1.07. This page shows live sensor data only; no controls are exposed here.</p>
 
-</div>
+</main>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

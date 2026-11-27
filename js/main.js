@@ -6,7 +6,7 @@
 // -----------------------------------------------------------------------------
 import { POLL_INTERVAL_MS } from "./config.js";
 import { fetchLatest, fetchHistory } from "./supabase-client.js";
-import { renderPower, renderStats, renderRelays, renderStatusPill } from "./render.js";
+import { renderOverview, renderPower, renderStats, renderRelays, renderStatusPill } from "./render.js";
 import { initCharts, updateCharts } from "./charts.js";
 
 let CHARTS = [];
@@ -19,14 +19,20 @@ try {
 async function refreshLatest() {
   try {
     const latest = await fetchLatest();
-    if (!latest) { renderStatusPill(null, 0); return; }
+    if (!latest) {
+      renderOverview(null);
+      renderStatusPill(null, 0);
+      return;
+    }
     const ageSeconds = Math.max(0, Math.round((Date.now() - new Date(latest.updatedAt).getTime()) / 1000));
     renderStatusPill(latest.data, ageSeconds);
+    renderOverview(latest.data);
     renderPower(latest.data.power || {});
     renderStats(latest.data);
     renderRelays(latest.data.relays || {});
   } catch (e) {
     console.error("refreshLatest failed:", e);
+    renderOverview(null);
     renderStatusPill(null, 0);
   }
 }

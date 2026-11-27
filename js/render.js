@@ -8,6 +8,17 @@ export function fmt(n, d = 2) {
   return (typeof n === "number") ? n.toFixed(d) : "--";
 }
 
+export function renderOverview(data) {
+  const readings = [
+    ["overviewLoad", data?.power?.load?.w, 2],
+    ["overviewBattery", data?.power?.battery?.v, 2],
+    ["overviewEfficiency", data?.efficiencyPercent, 1],
+  ];
+  for (const [id, reading, digits] of readings) {
+    document.getElementById(id).textContent = Number.isFinite(reading) ? reading.toFixed(digits) : "—";
+  }
+}
+
 export function renderPower(power) {
   const grid = document.getElementById("powerGrid");
   grid.innerHTML = "";
