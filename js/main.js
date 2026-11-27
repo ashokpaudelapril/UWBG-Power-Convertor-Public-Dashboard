@@ -1,7 +1,7 @@
-import { POLL_INTERVAL_MS, STALE_AFTER_S } from "./config.js";
-import { fetchLatest, fetchHistory } from "./supabase-client.js";
-import { renderTelemetry, renderRelays, renderStatusPill } from "./render.js";
-import { initCharts, updateCharts } from "./charts.js";
+import { POLL_INTERVAL_MS, STALE_AFTER_S } from "./config.js?v=20261127-2";
+import { fetchLatest, fetchHistory } from "./supabase-client.js?v=20261127-2";
+import { renderTelemetry, renderRelays, renderStatusPill } from "./render.js?v=20261127-2";
+import { initCharts, updateCharts } from "./charts.js?v=20261127-2";
 
 const historySummary = document.getElementById("historySummary");
 let charts = [];

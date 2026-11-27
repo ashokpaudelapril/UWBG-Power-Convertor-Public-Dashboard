@@ -5,7 +5,7 @@
 //       no DOM, no Chart.js, nothing rendering-related lives here. main.js
 //       calls these and hands the result to render.js/charts.js.
 // -----------------------------------------------------------------------------
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HISTORY_LIMIT } from "./config.js";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, HISTORY_LIMIT } from "./config.js?v=20261127-2";
 
 function headers() {
   return {

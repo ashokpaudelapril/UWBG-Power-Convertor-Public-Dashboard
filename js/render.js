@@ -1,4 +1,4 @@
-import { POWER_LABELS, RELAY_LABELS, STALE_AFTER_S } from "./config.js";
+import { POWER_LABELS, RELAY_LABELS, STALE_AFTER_S } from "./config.js?v=20261127-2";
 
 const SOURCE_METERS = Object.entries(POWER_LABELS).slice(0, 4);
 const LOAD_METERS = Object.entries(POWER_LABELS).slice(4);
