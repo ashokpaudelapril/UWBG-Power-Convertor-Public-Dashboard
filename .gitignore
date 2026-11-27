@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Editor/IDE cruft
+.vscode/
+*.swp
+*.swo
+*~
+
+# In case a build step or local tooling is ever added here
+node_modules/
