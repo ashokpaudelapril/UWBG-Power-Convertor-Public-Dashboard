@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UWBG Power Converter — Live</title>
+<!--
+  WHAT: A plain static page (no backend of its own) that reads directly
+  from Supabase's REST API using the public "publishable" key -- this is
+  NOT a Claude Artifact (artifacts can't make arbitrary outbound calls to
+  a third-party API like Supabase; their sandbox only allows Claude's own
+  mediated capabilities). Meant for GitHub Pages (or any static host), so
+  it's reachable by anyone with the link, on any network, with no
+  port-forwarding or public IP needed on the Giga or the laptop.
+
+  WHAT'S SHOWN: the same depth as LaptopDashboard/templates/dashboard.html
+  (all 9 power readings, all 5 duty/efficiency/temp stats, all 8 relay
+  states, all 6 history charts) -- every CONTROL removed (no relay
+  toggles, no All On/All Off, no Stop/Resume/Reset Fault, no Giga IP
+  field). See js/main.js for how the pieces below are wired together.
+
+  WHY READ-ONLY: this page can SELECT from telemetry_latest/
+  telemetry_history (Row Level Security grants that to the `anon` role),
+  but has no INSERT/UPDATE/DELETE policy at all -- see
+  LaptopDashboard/supabase_schema.sql. The actual write path
+  (LaptopDashboard/supabase_push.py) uses a separate secret key that
+  never appears here.
+
+  MODULE NOTE: js/main.js is loaded as an ES module (type="module"), so
+  this page needs to be served over http(s) -- opening index.html
+  directly via file:// will fail on the import statements. `python3 -m
+  http.server` (or any static host, including GitHub Pages) works fine.
+-->
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="page">
+
+  <header class="topbar">
+    <span class="topbar-tag">UWBG-7290 · E1.07</span>
+    <div class="topbar-title">Power Converter — Live Telemetry</div>
+    <div class="topbar-meta">Public read-only view · updates every 5s</div>
+  </header>
+
+  <div class="fault-banner" id="faultBanner"></div>
+
+  <div class="statusbar">
+    <span class="tag offline" id="statusPill">Connecting…</span>
+    <span class="age" id="ageLabel"></span>
+  </div>
+
+  <section>
+    <h2>Power Readings</h2>
+    <div class="grid" id="powerGrid"></div>
+  </section>
+
+  <section>
+    <h2>Duty Cycle / Efficiency / Temperature</h2>
+    <div class="grid" id="statsGrid"></div>
+  </section>
+
+  <section>
+    <h2>Relays</h2>
+    <div class="relay-grid" id="relayGrid"></div>
+  </section>
+
+  <section>
+    <h2>History</h2>
+    <div class="charts">
+      <div class="chart-card"><div class="chart-title">Battery Voltage</div><canvas id="batteryVoltageChart"></canvas></div>
+      <div class="chart-card"><div class="chart-title">Battery Current</div><canvas id="batteryCurrentChart"></canvas></div>
+      <div class="chart-card"><div class="chart-title">Efficiency</div><canvas id="efficiencyChart"></canvas></div>
+      <div class="chart-card"><div class="chart-title">Duty Cycle</div><canvas id="dutyChart"></canvas></div>
+      <div class="chart-card"><div class="chart-title">Load Power</div><canvas id="loadPowerChart"></canvas></div>
+      <div class="chart-card"><div class="chart-title">GaN Switch Temperature</div><canvas id="tempChart"></canvas></div>
+    </div>
+  </section>
+
+  <p class="note">Hybrid solar/wind power conversion system — Senior Design E1.07. This page shows live sensor data only; no controls are exposed here.</p>
+
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
