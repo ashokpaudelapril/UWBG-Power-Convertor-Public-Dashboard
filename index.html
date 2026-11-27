@@ -3,111 +3,107 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>UWBG Power Converter — Live</title>
-<!--
-  WHAT: A plain static page (no backend of its own) that reads directly
-  from Supabase's REST API using the public "publishable" key -- this is
-  NOT a Claude Artifact (artifacts can't make arbitrary outbound calls to
-  a third-party API like Supabase; their sandbox only allows Claude's own
-  mediated capabilities). Meant for GitHub Pages (or any static host), so
-  it's reachable by anyone with the link, on any network, with no
-  port-forwarding or public IP needed on the Giga or the laptop.
-
-  WHAT'S SHOWN: the same depth as LaptopDashboard/templates/dashboard.html
-  (all 9 power readings, all 5 duty/efficiency/temp stats, all 8 relay
-  states, all 6 history charts) -- every CONTROL removed (no relay
-  toggles, no All On/All Off, no Stop/Resume/Reset Fault, no Giga IP
-  field). See js/main.js for how the pieces below are wired together.
-
-  WHY READ-ONLY: this page can SELECT from telemetry_latest/
-  telemetry_history (Row Level Security grants that to the `anon` role),
-  but has no INSERT/UPDATE/DELETE policy at all -- see
-  LaptopDashboard/supabase_schema.sql. The actual write path
-  (LaptopDashboard/supabase_push.py) uses a separate secret key that
-  never appears here.
-
-  MODULE NOTE: js/main.js is loaded as an ES module (type="module"), so
-  this page needs to be served over http(s) -- opening index.html
-  directly via file:// will fail on the import statements. `python3 -m
-  http.server` (or any static host, including GitHub Pages) works fine.
--->
+<title>UWBG Power Converter · Public Dashboard</title>
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
-<header class="topbar">
-  <div class="topbar-inner">
-    <div class="project-mark">
-      <strong>UWBG</strong>
-      <span>Senior Design E1.07</span>
+<header class="masthead">
+  <div class="shell masthead-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      UWBG<span class="brand-detail">7290 / E1.07</span>
     </div>
     <nav aria-label="Dashboard sections">
-      <a href="#readings">Readings</a>
+      <a href="#power">Telemetry</a>
       <a href="#relays">Relays</a>
       <a href="#history">History</a>
     </nav>
   </div>
 </header>
 
-<main class="page">
-  <section class="overview" aria-labelledby="pageTitle">
-    <div class="overview-heading">
-      <div>
-        <h1 id="pageTitle">Power Converter</h1>
-        <p>Live telemetry from the hybrid solar and wind system.</p>
-      </div>
-      <div class="statusbar">
-        <span class="tag offline" id="statusPill" role="status">Connecting…</span>
-        <span class="age" id="ageLabel"></span>
-      </div>
+<main class="shell">
+  <div class="title-row">
+    <span class="public-label">Public telemetry · Read-only</span>
+    <h1>Power Converter</h1>
+    <div class="connection-state">
+      <span class="status offline" id="statusPill" role="status">Connecting</span>
+      <span class="section-note" id="ageLabel"></span>
     </div>
+  </div>
 
-    <div class="fault-banner" id="faultBanner" role="alert"></div>
-    <dl class="overview-grid">
-      <div class="overview-metric overview-primary">
-        <dt>Total load power</dt>
-        <dd><span id="overviewLoad">—</span> <small>W</small></dd>
+
+  <p class="fault-banner" id="faultBanner" role="alert" hidden></p>
+
+  <div class="trend-legend" aria-label="Reading trend legend">
+    <span>5-second trend</span>
+    <span class="trend trend-rising">↑ Rising</span>
+    <span class="trend trend-falling">↓ Falling</span>
+    <span class="trend trend-steady">— Steady</span>
+    <span class="trend trend-settling">Settling</span>
+  </div>
+
+  <section id="power" aria-labelledby="powerTitle">
+    <div class="section-heading">
+      <h2 id="powerTitle">Power Readings</h2>
+    </div>
+    <div class="power-panel">
+      <div class="panel-heading"><h3>Sources &amp; converter</h3></div>
+      <div class="meter-grid" id="sourceGrid"></div>
+      <div class="panel-heading load-heading">
+        <h3>Load circuits</h3>
+        <div class="load-total" id="loadTotal"></div>
       </div>
-      <div class="overview-metric overview-battery">
-        <dt>Battery / boost output</dt>
-        <dd><span id="overviewBattery">—</span> <small>V</small></dd>
-      </div>
-      <div class="overview-metric overview-efficiency">
-        <dt>Efficiency</dt>
-        <dd><span id="overviewEfficiency">—</span><small>%</small></dd>
-      </div>
-    </dl>
+      <div class="meter-grid" id="loadGrid"></div>
+    </div>
   </section>
 
-  <section id="readings">
-    <h2>Power Readings</h2>
-    <div class="grid" id="powerGrid"></div>
+  <section aria-labelledby="statsTitle">
+    <div class="section-heading">
+      <h2 id="statsTitle">Converter Performance</h2>
+    </div>
+    <div class="meter-grid stats-grid" id="statsGrid"></div>
   </section>
 
-  <section>
-    <h2>Duty Cycle / Efficiency / Temperature</h2>
-    <div class="grid" id="statsGrid"></div>
-  </section>
-
-  <section id="relays">
-    <h2>Relays</h2>
+  <section id="relays" aria-labelledby="relayTitle">
+    <div class="section-heading">
+      <h2 id="relayTitle">Relays</h2>
+    </div>
     <div class="relay-grid" id="relayGrid"></div>
   </section>
 
-  <section id="history">
-    <h2>History</h2>
+  <section id="history" aria-labelledby="historyTitle">
+    <div class="section-heading">
+      <h2 id="historyTitle">History</h2>
+      <span id="historySummary" class="section-note">Loading history…</span>
+    </div>
     <div class="charts">
-      <div class="chart-card"><div class="chart-title">Battery Voltage</div><canvas id="batteryVoltageChart"></canvas></div>
-      <div class="chart-card"><div class="chart-title">Battery Current</div><canvas id="batteryCurrentChart"></canvas></div>
-      <div class="chart-card"><div class="chart-title">Efficiency</div><canvas id="efficiencyChart"></canvas></div>
-      <div class="chart-card"><div class="chart-title">Duty Cycle</div><canvas id="dutyChart"></canvas></div>
-      <div class="chart-card"><div class="chart-title">Load Power</div><canvas id="loadPowerChart"></canvas></div>
-      <div class="chart-card"><div class="chart-title">GaN Switch Temperature</div><canvas id="tempChart"></canvas></div>
+      <article class="chart-card">
+        <h3 id="batteryVoltageTitle">Battery voltage <span>V</span></h3>
+        <div class="chart-plot"><canvas id="batteryVoltageChart" role="img" aria-labelledby="batteryVoltageTitle"></canvas></div>
+      </article>
+      <article class="chart-card">
+        <h3 id="batteryCurrentTitle">Battery current <span>A</span></h3>
+        <div class="chart-plot"><canvas id="batteryCurrentChart" role="img" aria-labelledby="batteryCurrentTitle"></canvas></div>
+      </article>
+      <article class="chart-card">
+        <h3 id="efficiencyTitle">Efficiency <span>%</span></h3>
+        <div class="chart-plot"><canvas id="efficiencyChart" role="img" aria-labelledby="efficiencyTitle"></canvas></div>
+      </article>
+      <article class="chart-card">
+        <h3 id="dutyTitle">Duty cycle <span>%</span></h3>
+        <div class="chart-plot"><canvas id="dutyChart" role="img" aria-labelledby="dutyTitle"></canvas></div>
+      </article>
+      <article class="chart-card">
+        <h3 id="loadPowerTitle">Load power <span>W</span></h3>
+        <div class="chart-plot"><canvas id="loadPowerChart" role="img" aria-labelledby="loadPowerTitle"></canvas></div>
+      </article>
+      <article class="chart-card">
+        <h3 id="tempTitle">GaN switch temperature <span>°C</span></h3>
+        <div class="chart-plot"><canvas id="tempChart" role="img" aria-labelledby="tempTitle"></canvas></div>
+      </article>
     </div>
   </section>
-
-  <p class="note">Hybrid solar/wind power conversion system — Senior Design E1.07. This page shows live sensor data only; no controls are exposed here.</p>
-
 </main>
 <script type="module" src="js/main.js"></script>
 </body>

@@ -1,65 +1,80 @@
-// -----------------------------------------------------------------------------
-// CHARTS -- Chart.js setup and updates. The only module that touches
-// `window.Chart` (loaded globally via the CDN <script> tag in index.html,
-// not an ES import -- Chart.js's UMD build doesn't ship an ES module
-// export, so it stays a plain global and this file just reads it).
-// -----------------------------------------------------------------------------
+const BLUE = "#245bad";
+const GREEN = "#148267";
+const ORANGE = "#bd5e24";
+const PURPLE = "#7251a1";
+const chartSeries = {
+  batteryVoltageChart: [["Battery voltage (V)", BLUE, sample => sample.battery?.v]],
+  batteryCurrentChart: [["Battery current (A)", ORANGE, sample => sample.battery?.i]],
+  efficiencyChart: [["Efficiency (%)", GREEN, sample => sample.efficiencyPercent]],
+  dutyChart: [
+    ["Boost (%)", BLUE, sample => sample.dutyPercent],
+    ["Buck (%)", GREEN, sample => sample.buckDutyPercent],
+  ],
+  loadPowerChart: [
+    ["Data center (W)", BLUE, sample => sample.load1?.w],
+    ["EV (W)", ORANGE, sample => sample.load2?.w],
+    ["LED (W)", GREEN, sample => sample.load3?.w],
+    ["Other (W)", PURPLE, sample => sample.load4?.w],
+  ],
+  tempChart: [
+    ["Boost (°C)", BLUE, sample => sample.boostTempC],
+    ["Buck (°C)", GREEN, sample => sample.buckTempC],
+  ],
+};
 
-const chartOpts = (seriesCount) => ({
-  responsive: true,
-  animation: false,
-  scales: {
-    x: { display: false },
-    y: { ticks: { color: "#838fa0", font: { family: "ui-monospace, Menlo, Consolas, monospace", size: 10 } }, grid: { color: "#dde3ec" } },
-  },
-  plugins: { legend: { display: seriesCount > 1, labels: { color: "#4e5d6e", font: { size: 11 } } } },
-});
+const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const preciseClock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" });
 
-function makeChartEntry(canvasId, series) {
-  const chart = new Chart(document.getElementById(canvasId), {
-    type: "line",
-    data: { labels: [], datasets: series.map(s => ({ label: s.label, data: [], borderColor: s.color, borderWidth: 2, tension: 0.2, pointRadius: 0 })) },
-    options: chartOpts(series.length),
-  });
-  return { chart, series };
-}
-
-// Each entry pairs one canvas with the series it draws -- `pick` reads one
-// value out of a single telemetry_history row's `data` (the same JSON
-// shape the Giga's /api/status returns).
-const CHART_DEFINITIONS = [
-  ["batteryVoltageChart", [{ label: "Battery Voltage (V)", color: "#2a78d6", pick: s => s.data?.power?.battery?.v }]],
-  ["batteryCurrentChart", [{ label: "Battery Current (A)", color: "#eb6834", pick: s => s.data?.power?.battery?.i }]],
-  ["efficiencyChart", [{ label: "Efficiency (%)", color: "#1baf7a", pick: s => s.data?.efficiencyPercent }]],
-  ["dutyChart", [
-    { label: "Boost Duty (%)", color: "#2a78d6", pick: s => s.data?.dutyPercent },
-    { label: "Buck Duty (%)", color: "#1baf7a", pick: s => s.data?.buckDutyPercent },
-  ]],
-  ["loadPowerChart", [
-    { label: "Load 1 (Data Center) W", color: "#2a78d6", pick: s => s.data?.power?.load1?.w },
-    { label: "Load 2 (EV) W", color: "#eb6834", pick: s => s.data?.power?.load2?.w },
-    { label: "Load 3 (LED Lamp) W", color: "#1baf7a", pick: s => s.data?.power?.load3?.w },
-    { label: "Load 4 (Other) W", color: "#eda100", pick: s => s.data?.power?.load4?.w },
-  ]],
-  ["tempChart", [
-    { label: "Boost GaN (C)", color: "#2a78d6", pick: s => s.data?.temps?.valid ? s.data.temps.boostC : null },
-    { label: "Buck GaN (C)", color: "#1baf7a", pick: s => s.data?.temps?.valid ? s.data.temps.buckC : null },
-  ]],
-];
-
-// Builds every chart. Wrapped in try/catch by the caller (main.js) so a
-// Chart.js load failure can't take down the live-number polling, which has
-// nothing to do with charts.
 export function initCharts() {
-  return CHART_DEFINITIONS.map(([canvasId, series]) => makeChartEntry(canvasId, series));
+  const charts = [];
+  for (const [id, series] of Object.entries(chartSeries)) {
+    const chart = new Chart(document.getElementById(id), {
+      type: "line",
+      data: { datasets: series.map(([label, color], index) => ({
+        label, data: [], borderColor: color, backgroundColor: color,
+        borderWidth: 1.5, borderDash: [[], [5, 3], [2, 3], [8, 3, 2, 3]][index],
+        pointRadius: 0, pointHoverRadius: 3,
+      })) },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        parsing: false, normalized: true,
+        interaction: { intersect: false, mode: "index" },
+        scales: {
+          x: {
+            type: "linear", grid: { display: false },
+            ticks: { color: "#546277", font: { size: 10 }, maxTicksLimit: 4,
+              callback: value => clock.format(value * 1000) },
+          },
+          y: {
+            grid: { color: "#e8ecf3" },
+            ticks: { color: "#546277", font: { size: 10 }, maxTicksLimit: 5 },
+          },
+        },
+        plugins: {
+          legend: {
+            display: series.length > 1,
+            position: "bottom",
+            labels: { color: "#44546c", boxWidth: 14, boxHeight: 7, padding: 10, font: { size: 10 } },
+          },
+          tooltip: { callbacks: { title: items => preciseClock.format(items[0].parsed.x * 1000) } },
+        },
+      },
+    });
+    charts.push({ chart, series });
+  }
+  return charts;
 }
-
-// `rows` is fetchHistory()'s return shape: [{ data, createdAt }, ...], oldest first.
-export function updateCharts(chartEntries, rows) {
-  const labels = rows.map(r => new Date(r.createdAt).toLocaleTimeString());
-  chartEntries.forEach(entry => {
-    entry.chart.data.labels = labels;
-    entry.series.forEach((s, i) => { entry.chart.data.datasets[i].data = rows.map(s.pick); });
-    entry.chart.update();
-  });
+export function updateCharts(charts, samples) {
+  if (!charts.length) return;
+  const timestamps = samples.map(sample => sample.t);
+  for (const { chart, series } of charts) {
+    chart.options.scales.x.display = samples.length > 0;
+    for (const [index, [, , read]] of series.entries()) {
+      chart.data.datasets[index].data = samples.map((sample, i) => ({ x: timestamps[i], y: read(sample) ?? null }));
+    }
+    chart.update();
+  }
+  document.getElementById("historySummary").textContent = samples.length
+    ? `${samples.length.toLocaleString()} ${samples.length === 1 ? "sample" : "samples"}`
+    : "Waiting for samples";
 }

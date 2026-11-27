@@ -1,51 +1,81 @@
-// -----------------------------------------------------------------------------
-// MAIN -- the entry point. Wires supabase-client.js's fetches to
-// render.js's/charts.js's rendering, on two independent timers, and
-// nothing else -- no Supabase-URL knowledge, no DOM markup knowledge
-// beyond what it hands to render.js, by design.
-// -----------------------------------------------------------------------------
-import { POLL_INTERVAL_MS } from "./config.js";
+import { POLL_INTERVAL_MS, STALE_AFTER_S } from "./config.js";
 import { fetchLatest, fetchHistory } from "./supabase-client.js";
-import { renderOverview, renderPower, renderStats, renderRelays, renderStatusPill } from "./render.js";
+import { renderTelemetry, renderRelays, renderStatusPill } from "./render.js";
 import { initCharts, updateCharts } from "./charts.js";
 
-let CHARTS = [];
+const historySummary = document.getElementById("historySummary");
+let charts = [];
+let latest = null;
+let recentSamples = [];
+let latestPending = false;
+let historyPending = false;
+
 try {
-  CHARTS = initCharts();
-} catch (e) {
-  console.error("Chart.js setup failed -- charts disabled, live numbers still work:", e);
+  charts = initCharts();
+} catch (error) {
+  historySummary.textContent = "Charts unavailable";
+  console.error("Chart setup failed:", error);
+}
+
+function historySample({ data, createdAt }) {
+  return {
+    ...data?.power,
+    t: Date.parse(createdAt) / 1000,
+    dutyPercent: data?.dutyPercent,
+    buckDutyPercent: data?.buckDutyPercent,
+    efficiencyPercent: data?.efficiencyPercent,
+    boostTempC: data?.temps?.valid ? data.temps.boostC : null,
+    buckTempC: data?.temps?.valid ? data.temps.buckC : null,
+  };
+}
+
+function renderLatest() {
+  const sampleTime = Date.parse(latest?.updatedAt) / 1000;
+  const now = Date.now() / 1000;
+  const age = Math.max(0, Math.round(now - sampleTime));
+  const data = latest?.data;
+  const historyTime = recentSamples.at(-1)?.t;
+  const alignedHistory = age <= STALE_AFTER_S && Math.abs(sampleTime - historyTime) <= 8;
+  renderStatusPill(data, age);
+  renderTelemetry(data || {}, alignedHistory ? recentSamples : []);
+  renderRelays(data?.relays || {});
 }
 
 async function refreshLatest() {
+  if (latestPending) return;
+  latestPending = true;
   try {
-    const latest = await fetchLatest();
-    if (!latest) {
-      renderOverview(null);
-      renderStatusPill(null, 0);
-      return;
-    }
-    const ageSeconds = Math.max(0, Math.round((Date.now() - new Date(latest.updatedAt).getTime()) / 1000));
-    renderStatusPill(latest.data, ageSeconds);
-    renderOverview(latest.data);
-    renderPower(latest.data.power || {});
-    renderStats(latest.data);
-    renderRelays(latest.data.relays || {});
-  } catch (e) {
-    console.error("refreshLatest failed:", e);
-    renderOverview(null);
-    renderStatusPill(null, 0);
+    latest = await fetchLatest();
+  } catch (error) {
+    latest = null;
+    console.error("Latest readings unavailable:", error);
+  } finally {
+    latestPending = false;
+    renderLatest();
   }
 }
 
 async function refreshHistory() {
+  if (historyPending) return;
+  historyPending = true;
   try {
     const rows = await fetchHistory();
-    updateCharts(CHARTS, rows);
-  } catch (e) {
-    console.error("refreshHistory failed:", e);
+    const samples = rows.map(historySample).filter(sample => Number.isFinite(sample.t));
+    recentSamples = samples.slice(-20);
+    if (charts.length) updateCharts(charts, samples);
+  } catch (error) {
+    recentSamples = [];
+    if (charts.length) historySummary.textContent = "History unavailable";
+    console.error("History unavailable:", error);
+  } finally {
+    historyPending = false;
+    // Let the first latest-reading fetch update the initial Connecting label.
+    if (latest) renderLatest();
   }
 }
 
+renderTelemetry({}, []);
+renderRelays();
 refreshLatest();
 refreshHistory();
 setInterval(refreshLatest, POLL_INTERVAL_MS);

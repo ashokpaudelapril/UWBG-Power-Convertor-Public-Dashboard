@@ -22,15 +22,14 @@ export const HISTORY_LIMIT = 300;   // ~25 minutes at one sample/5s
 export const STALE_AFTER_S = 30;    // Older than this -> shown as "board may be offline", not just an old reading
 
 export const POWER_LABELS = {
-  solar: "Solar", wind: "Wind", extBattery: "External Battery",
-  battery: "Battery / Boost Output", load: "Load (Aggregate)",
-  load1: "Load 1 (Data Center)", load2: "Load 2 (EV)", load3: "Load 3 (LED Lamp)",
-  load4: "Load 4 (Other)",
+  solar: "Solar", wind: "Wind", extBattery: "External battery",
+  battery: "Battery / boost output",
+  load1: "Data center", load2: "EV charging", load3: "LED lamp", load4: "Other load",
 };
 
 export const RELAY_LABELS = {
   SOLAR: "Solar", WIND: "Wind",
-  LOAD_DC: "Data Center Load", LOAD_EV: "EV Charging Load",
-  LOAD_LED: "LED Lamp Load", LOAD_OTHER: "Other Load",
-  EXT_BATT_SRC: "External Battery (source)", EXT_BATT_WIND: "External Battery (wind motor)",
+  LOAD_DC: "Data center load", LOAD_EV: "EV charging load",
+  LOAD_LED: "LED lamp load", LOAD_OTHER: "Other load",
+  EXT_BATT_SRC: "External battery (source)", EXT_BATT_WIND: "External battery (wind motor)",
 };
