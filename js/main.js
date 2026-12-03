@@ -6,6 +6,7 @@ import { initCharts, updateCharts } from "./charts.js?v=20261127-2";
 const historySummary = document.getElementById("historySummary");
 let charts = [];
 let latest = null;
+let latestHistory = null;
 let recentSamples = [];
 let latestPending = false;
 let historyPending = false;
@@ -30,11 +31,15 @@ function historySample({ data, createdAt }) {
 }
 
 function renderLatest() {
-  const sampleTime = Date.parse(latest?.updatedAt) / 1000;
+  const latestTime = Date.parse(latest?.updatedAt) / 1000;
+  const historyTime = Date.parse(latestHistory?.createdAt) / 1000;
+  // Older publishers can refresh the latest row's data without advancing its timestamp.
+  const useHistory = Number.isFinite(historyTime) &&
+    (!Number.isFinite(latestTime) || historyTime > latestTime);
+  const sampleTime = useHistory ? historyTime : latestTime;
   const now = Date.now() / 1000;
   const age = Math.max(0, Math.round(now - sampleTime));
-  const data = latest?.data;
-  const historyTime = recentSamples.at(-1)?.t;
+  const data = useHistory ? latestHistory.data : latest?.data;
   const alignedHistory = age <= STALE_AFTER_S && Math.abs(sampleTime - historyTime) <= 8;
   renderStatusPill(data, age);
   renderTelemetry(data || {}, alignedHistory ? recentSamples : []);
@@ -60,6 +65,7 @@ async function refreshHistory() {
   historyPending = true;
   try {
     const rows = await fetchHistory();
+    latestHistory = rows.at(-1) ?? null;
     const samples = rows.map(historySample).filter(sample => Number.isFinite(sample.t));
     recentSamples = samples.slice(-20);
     if (charts.length) updateCharts(charts, samples);
@@ -69,8 +75,7 @@ async function refreshHistory() {
     console.error("History unavailable:", error);
   } finally {
     historyPending = false;
-    // Let the first latest-reading fetch update the initial Connecting label.
-    if (latest) renderLatest();
+    if (!latestPending || latest || latestHistory) renderLatest();
   }
 }
 
